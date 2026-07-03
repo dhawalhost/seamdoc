@@ -22,11 +22,12 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@seamdoc/types": "workspace:*",
-    "@seamdoc/shared": "workspace:*",
     "@seamdoc/parser": "workspace:*",
-    "@seamdoc/semantic-model": "workspace:*",
+    "@seamdoc/plugins": "workspace:^",
     "@seamdoc/renderer": "workspace:*",
-    "@seamdoc/themes": "workspace:*"
+    "@seamdoc/semantic-model": "workspace:*",
+    "@seamdoc/shared": "workspace:*",
+    "@seamdoc/themes": "workspace:*",
+    "@seamdoc/types": "workspace:*"
   }
 }
