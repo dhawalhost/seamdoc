@@ -119,6 +119,12 @@ export type TemplateMappableNode =
 export interface ExportTemplate {
   /** Raw styles.xml from the imported template. */
   readonly stylesXml: string;
+  /**
+   * The template file, base64-encoded so profiles stay JSON-serializable.
+   * Without it, exports carry the template's styles but not its headers,
+   * footers, cover page, or images.
+   */
+  readonly docx?: string;
   /** Semantic-node → native-style-id mapping. */
   readonly mapping: Partial<Readonly<Record<TemplateMappableNode, string>>>;
 }

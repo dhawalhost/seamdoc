@@ -9,10 +9,11 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </w:styles>`;
 
 const DOCUMENT_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     <w:p/>
     <w:sectPr>
+      <w:headerReference w:type="default" r:id="rId2"/>
       <w:pgSz w:w="12240" w:h="15840"/>
       <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
     </w:sectPr>
@@ -24,11 +25,28 @@ const CORE_XML = `<?xml version="1.0"?>
   <dc:title>Acme Corporate</dc:title>
 </cp:coreProperties>`;
 
+const CONTENT_TYPES_XML = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/></Types>`;
+
+const HEADER_XML = `<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>ACME LETTERHEAD</w:t></w:r></w:p></w:hdr>`;
+
+function relationships(kind: string, target: string, header?: string): string {
+  const type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const second =
+    header === undefined
+      ? ''
+      : `<Relationship Id="rId2" Type="${type}/header" Target="${header}"/>`;
+  return `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${type}/${kind}" Target="${target}"/>${second}</Relationships>`;
+}
+
 async function buildTemplateDocx(): Promise<Buffer> {
   const zip = new JSZip();
   zip.file('word/styles.xml', STYLES_XML);
   zip.file('word/document.xml', DOCUMENT_XML);
   zip.file('docProps/core.xml', CORE_XML);
+  zip.file('[Content_Types].xml', CONTENT_TYPES_XML);
+  zip.file('_rels/.rels', relationships('officeDocument', 'word/document.xml'));
+  zip.file('word/_rels/document.xml.rels', relationships('styles', 'styles.xml', 'header1.xml'));
+  zip.file('word/header1.xml', HEADER_XML);
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
@@ -51,6 +69,11 @@ test('imports a DOCX template and applies it to the export', async ({ page }) =>
   await expect(page.getByTestId('page-size')).toHaveValue('Letter');
   await expect(page.getByTestId('mapping-h1')).toHaveValue('Heading1');
   await expect(page.getByTestId('mapping-paragraph')).toHaveValue('Normal');
+  await expect(page.getByTestId('template-placement')).toContainText('{{content}}');
+
+  // The whole template survives a reload, not only its styles.
+  await page.reload();
+  await expect(page.getByTestId('active-template')).toContainText('Acme Corporate');
 
   // Exported DOCX references the template's style ids and embeds styles.xml.
   const downloadPromise = page.waitForEvent('download');
@@ -66,7 +89,8 @@ test('imports a DOCX template and applies it to the export', async ({ page }) =>
   expect(documentXml).toContain('<w:pStyle w:val="Heading1"/>');
   expect(documentXml).toContain('<w:pStyle w:val="Normal"/>');
   const stylesXml = await zip.file('word/styles.xml')!.async('string');
-  expect(stylesXml).toContain('Heading1');
+  expect(stylesXml.match(/w:styleId="Heading1"/g)).toHaveLength(1);
+  expect(await zip.file('word/header1.xml')!.async('string')).toContain('ACME LETTERHEAD');
 });
 
 test('mapping can be adjusted and the template removed', async ({ page }) => {

@@ -80,6 +80,7 @@ export async function compileDocument(inputPath: string, options: CompileOptions
 
   // 3. Resolve Template
   let templateObj = undefined;
+  let templatePageSettings: Partial<DocumentSettings> = {};
   if (options.template) {
     try {
       const templateBuffer = await fs.readFile(options.template);
@@ -87,7 +88,9 @@ export async function compileDocument(inputPath: string, options: CompileOptions
       templateObj = {
         stylesXml: profile.stylesXml,
         mapping: profile.mapping,
+        ...(profile.docx === undefined ? {} : { docx: profile.docx }),
       };
+      templatePageSettings = profile.pageSettings;
     } catch (error) {
       throw new Error(
         `Failed to load template from "${options.template}": ${(error as Error).message}`,
@@ -169,7 +172,11 @@ export async function compileDocument(inputPath: string, options: CompileOptions
   }
 
   // 8. Run Layout Engine
-  const resolvedSettings: DocumentSettings = { ...DEFAULT_DOCUMENT_SETTINGS, ...settings };
+  const resolvedSettings: DocumentSettings = {
+    ...DEFAULT_DOCUMENT_SETTINGS,
+    ...templatePageSettings,
+    ...settings,
+  };
   const renderDocument = layoutDocument({
     document: sdmDoc,
     theme: themeObj,
