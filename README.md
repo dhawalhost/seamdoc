@@ -31,7 +31,7 @@ tests/       Repository-wide integration and e2e tests
 
 ## Development
 
-Requirements: Node.js >= 22.12, pnpm 9.
+Requirements: Node.js 22.12+ or 24, pnpm 9.
 
 ```bash
 pnpm install
@@ -59,7 +59,7 @@ The web app is a static Vite build and deploys cleanly to Vercel.
    - Install: `pnpm install --frozen-lockfile`
    - Build: `pnpm --filter @seamdoc/web... build`
    - Output: `apps/web/dist`
-4. Set **Node.js** to **22.x** (Project Settings → General) if it is not already.
+4. Leave the **Node.js** version alone: `engines.node` in `package.json` overrides the project setting.
 5. Deploy. Every push to `main` will produce a new production deployment.
 
 Optional CLI deploy from your machine (requires `vercel` login):
