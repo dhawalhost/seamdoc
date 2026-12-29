@@ -3,6 +3,13 @@
 One lesson per entry, newest first. Records corrections and confirmed approaches
 that git history alone doesn't explain.
 
+## Keep `engines.node` closed at the top
+
+Vercel builds with the newest Node.js that `engines.node` allows, so `>=22.12`
+moved deployments to Node 26 without a commit. `better-sqlite3` 11 has no
+prebuilt binary for it and does not compile, so `pnpm install` failed there
+while CI (Node 22.12) stayed green. Test a new major before adding it.
+
 ## Templates: merge into the file, don't copy pieces out of it
 
 Copying `styles.xml` through the `docx` library duplicated its built-in styles
