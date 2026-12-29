@@ -18,18 +18,18 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --dir src --passWithNoTests",
     "lint": "eslint src"
   },
   "dependencies": {
     "@seamdoc/plugins": "workspace:*",
     "@seamdoc/semantic-model": "workspace:*",
     "@seamdoc/types": "workspace:*",
-    "katex": "^0.16.0"
+    "katex": "^0.19.4"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
-    "vitest": "^3.2.4",
+    "vitest": "^4.1.12",
     "@types/node": "^22.0.0",
     "@types/katex": "^0.16.0"
   }

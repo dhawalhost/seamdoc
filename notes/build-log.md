@@ -3,12 +3,21 @@
 One lesson per entry, newest first. Records corrections and confirmed approaches
 that git history alone doesn't explain.
 
+## Security overrides, and when to drop them
+
+`pnpm.overrides` in the root `package.json` covers two packages whose latest
+releases still ask for vulnerable versions: `vitepress` 1 (Vite 5) and
+`pptxgenjs` 3 (`image-size` 1, which its code never loads). Remove each one when
+the parent package catches up. Vitest 4 also stopped ignoring `dist/`, so test
+scripts pass `--dir src`; without it, stale compiled tests run too.
+
 ## Keep `engines.node` closed at the top
 
 Vercel builds with the newest Node.js that `engines.node` allows, so `>=22.12`
 moved deployments to Node 26 without a commit. `better-sqlite3` 11 has no
 prebuilt binary for it and does not compile, so `pnpm install` failed there
-while CI (Node 22.12) stayed green. Test a new major before adding it.
+while CI (Node 22.12) stayed green. Test a new major before adding it. Version 13
+bundles binaries that work across Node versions, which made Node 26 possible.
 
 ## Templates: merge into the file, don't copy pieces out of it
 
