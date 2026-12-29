@@ -105,6 +105,12 @@ function validateBlock(block: SdmBlock, path: string, issues: ValidationIssue[])
     case 'pageBreak':
       break;
     case 'list':
+      if (block.start !== undefined && (!Number.isInteger(block.start) || block.start < 0)) {
+        issues.push({
+          path: `${path}/start`,
+          message: 'List start must be a non-negative integer.',
+        });
+      }
       block.items.forEach((item, index) => {
         validateListItem(item, `${path}/items/${index}`, issues);
       });

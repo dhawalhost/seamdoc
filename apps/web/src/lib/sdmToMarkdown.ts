@@ -54,7 +54,7 @@ export function sdmBlockToMarkdown(block: SdmBlock): string {
     case 'list': {
       return block.items
         .map((item, idx) => {
-          const marker = block.ordered ? `${idx + 1}. ` : '- ';
+          const marker = block.ordered ? `${(block.start ?? 1) + idx}. ` : '- ';
           const content = item.children.map(sdmBlockToMarkdown).join('\n\n');
           return `${marker}${content}`;
         })

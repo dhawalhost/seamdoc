@@ -31,6 +31,7 @@ import type {
   SdmListItem,
   SdmTableRow,
 } from './nodes.js';
+import { resolveReferences } from './resolve-references.js';
 
 let inputCount = 0;
 
@@ -88,7 +89,7 @@ export function fromMdast(root: Root, options: FromMdastOptions = {}): SdmDocume
     type: 'document',
     version: SDM_VERSION,
     metadata: { ...DEFAULT_DOCUMENT_METADATA, ...options.metadata },
-    children: convertBlocks(root.children),
+    children: convertBlocks(resolveReferences(root).children),
   };
 }
 
@@ -180,6 +181,9 @@ function convertList(node: List): SdmBlock {
   return {
     type: 'list',
     ordered: node.ordered === true,
+    ...(node.ordered === true && typeof node.start === 'number' && node.start !== 1
+      ? { start: node.start }
+      : {}),
     items: node.children.map(convertListItem),
   };
 }

@@ -3,6 +3,14 @@
 One lesson per entry, newest first. Records corrections and confirmed approaches
 that git history alone doesn't explain.
 
+## DOCX: never turn estimated pages into Word sections
+
+The exporter used to write one section per render-tree page. Those pages are
+estimates (`measure.ts`), so Word showed forced breaks in the wrong places. The
+exporter now writes a single section and only honors pages flagged
+`explicitBreak`. Headings use the built-in `Heading N` styles and lists use
+Word numbering; assert on the exported XML structure, not just on its text.
+
 ## Shiki highlights code blocks at layout time
 
 Fenced code blocks resolve to per-token `TextRun` colors via `@seamdoc/highlighter`

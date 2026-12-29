@@ -85,6 +85,27 @@ describe('layoutDocument', () => {
     expect(list.items.map((item) => item.marker)).toEqual(['1.', '2.']);
   });
 
+  it('numbers ordered lists from their start value', () => {
+    const list = layout('3. three\n4. four').pages[0]?.children[0] as RenderList;
+    expect(list.start).toBe(3);
+    expect(list.items.map((item) => item.marker)).toEqual(['3.', '4.']);
+  });
+
+  it('marks only author-requested page breaks as explicit', () => {
+    const long = Array.from({ length: 60 }, () => 'words '.repeat(60)).join('\n\n');
+    const tree = layout(`${long}\n\n<!-- pagebreak -->\n\nEnd`);
+    expect(tree.pages.length).toBeGreaterThan(3);
+    const flags = tree.pages.map((page) => page.explicitBreak === true);
+    expect(flags.filter(Boolean)).toHaveLength(1);
+    expect(flags.at(-1)).toBe(true);
+  });
+
+  it('collapses leading and repeated page breaks instead of emitting empty pages', () => {
+    const br = '<!-- pagebreak -->';
+    const tree = layout(`${br}\n\nA\n\n${br}\n\n${br}\n\nB`);
+    expect(tree.pages.map((page) => page.children.length)).toEqual([1, 1]);
+  });
+
   it('distributes table column widths evenly', () => {
     const tree = layout('| a | b |\n| - | - |\n| 1 | 2 |');
     const table = tree.pages[0]?.children[0] as RenderTable;
