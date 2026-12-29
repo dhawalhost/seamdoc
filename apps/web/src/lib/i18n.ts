@@ -123,6 +123,15 @@ void i18n.use(initReactI18next).init({
         // StyleMapper
         styleMappingTitle: 'Style mapping',
         styleMapperDescription: 'Map Markdown elements to Word styles from the imported template.',
+        templatePlacementPlaceholder:
+          'Exports fill in the {{content}} paragraph and keep everything around it.',
+        templatePlacementCover:
+          'Exports keep the cover page, headers, and footers. Other sample text is replaced.',
+        templatePlacementBody:
+          'Exports keep headers and footers and replace the template text. To keep some of it, add a paragraph with {{content}} where your document should go.',
+        templateStylesOnly:
+          'This template was imported by an older version. Import it again to keep its headers, footers, and cover page.',
+        templateNotSaved: 'This file is too large to remember, so import it again after reloading.',
         heading1: 'Heading 1',
         heading2: 'Heading 2',
         heading3: 'Heading 3',

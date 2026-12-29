@@ -4,10 +4,12 @@
  * template profile. The original template is never modified.
  */
 
-import JSZip from 'jszip';
 import type { DocumentSettings, PageSizeName } from '@seamdoc/types';
 import { PAGE_SIZES } from '@seamdoc/shared';
+import { DocxPackage } from './package.js';
+import { analyzeTemplateBody, ContentPlaceholderError } from './placement.js';
 import type {
+  ContentPlacement,
   MappableNode,
   StyleMapping,
   TemplateProfile,
@@ -17,6 +19,7 @@ import type {
 } from './types.js';
 
 const TWIPS_PER_POINT = 20;
+const STRICT_NAMESPACE = 'http://purl.oclc.org/ooxml/';
 
 export class TemplateImportError extends Error {
   constructor(
@@ -37,31 +40,33 @@ export async function importTemplate(
   data: ArrayBuffer | Uint8Array,
   options: ImportTemplateOptions = {},
 ): Promise<TemplateProfile> {
-  let zip: JSZip;
+  let docx: DocxPackage;
   try {
-    zip = await JSZip.loadAsync(data);
+    docx = await DocxPackage.load(data);
   } catch {
     throw new TemplateImportError('The file is not a valid DOCX archive (corrupt ZIP).');
   }
 
-  const stylesFile = zip.file('word/styles.xml');
-  const documentFile = zip.file('word/document.xml');
-  if (stylesFile === null || documentFile === null) {
+  const stylesXml = await docx.read('word/styles.xml');
+  const documentXml = await docx.read('word/document.xml');
+  if (stylesXml === null || documentXml === null) {
     throw new TemplateImportError(
       'The archive is missing word/styles.xml or word/document.xml; it is not a Word document.',
     );
   }
 
-  const stylesXml = await stylesFile.async('string');
-  const documentXml = await documentFile.async('string');
+  if (documentXml.includes(STRICT_NAMESPACE)) {
+    throw new TemplateImportError(
+      'The template is saved as "Strict Open XML Document". In Word, save it as a regular "Word Document (.docx)" and import it again.',
+    );
+  }
 
   const styles = extractStyles(stylesXml);
   if (styles.length === 0) {
     throw new TemplateImportError('The template defines no styles.');
   }
 
-  const coreFile = zip.file('docProps/core.xml');
-  const coreXml = coreFile === null ? '' : await coreFile.async('string');
+  const coreXml = (await docx.read('docProps/core.xml')) ?? '';
 
   const profile: TemplateProfile = {
     version: 1,
@@ -77,6 +82,8 @@ export async function importTemplate(
     mapping: autoMapStyles(styles),
     pageSettings: extractPageSettings(documentXml),
     stylesXml,
+    docx: await docx.toBase64(),
+    contentPlacement: readContentPlacement(documentXml),
     hasHeader: documentXml.includes('<w:headerReference'),
     hasFooter: documentXml.includes('<w:footerReference'),
   };
@@ -90,6 +97,17 @@ export async function importTemplate(
     );
   }
   return profile;
+}
+
+function readContentPlacement(documentXml: string): ContentPlacement {
+  try {
+    return analyzeTemplateBody(documentXml).placement;
+  } catch (error) {
+    if (error instanceof ContentPlaceholderError) {
+      throw new TemplateImportError(error.message);
+    }
+    throw error;
+  }
 }
 
 /** Parses w:style elements from styles.xml without a full XML DOM. */

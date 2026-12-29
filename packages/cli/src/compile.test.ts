@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { importTemplate } from '@seamdoc/templates';
 import { compileDocument } from './compile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,24 @@ describe('compileDocument', () => {
       .then(() => true)
       .catch(() => false);
     expect(exists).toBe(true);
+  });
+
+  it('takes the page setup from the template unless an option overrides it', async () => {
+    const mdPath = path.join(TEMP_DIR, 'test.md');
+    const template = path.join(TEMP_DIR, 'template.docx');
+    const output = path.join(TEMP_DIR, 'output.docx');
+    await fs.writeFile(mdPath, '# Hello');
+    await compileDocument(mdPath, { output: template, pageSize: 'A5', margins: '10,20,30,40' });
+
+    await compileDocument(mdPath, { output, template });
+    expect((await importTemplate(await fs.readFile(output))).pageSettings).toEqual({
+      orientation: 'portrait',
+      pageSize: 'A5',
+      margins: { top: 10, right: 20, bottom: 30, left: 40 },
+    });
+
+    await compileDocument(mdPath, { output, template, pageSize: 'Letter' });
+    expect((await importTemplate(await fs.readFile(output))).pageSettings.pageSize).toBe('Letter');
   });
 
   it('layers custom settings overrides', async () => {

@@ -298,7 +298,7 @@ export function Toolbar({
       <input
         ref={templateInput}
         type="file"
-        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept=".docx,.dotx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template"
         className="hidden"
         data-testid="template-file-input"
         onChange={(event) => {

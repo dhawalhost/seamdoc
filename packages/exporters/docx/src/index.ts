@@ -17,6 +17,7 @@ import {
 } from 'docx';
 import type { FileChild, ISectionOptions } from 'docx';
 import { RENDER_TREE_VERSION } from '@seamdoc/shared';
+import { applyTemplate } from '@seamdoc/templates';
 import { pointsToHalfPoints, pointsToTwips } from '@seamdoc/utils';
 import type { RenderDocument, RenderHeaderFooter, RenderPage } from '@seamdoc/renderer';
 import type {
@@ -217,22 +218,21 @@ export class DocxExporter implements Exporter<RenderDocument> {
       creator: settings.metadata.author,
       description: settings.metadata.description,
       keywords: settings.metadata.keywords.join(', '),
-      // Embedding the template's styles.xml makes mapped style ids resolve
-      // to the template's formatting (docs/02-architecture/template-engine.md).
-      ...(settings.template === undefined
-        ? { styles: { default: buildHeadingStyles(ctx.headingStyles) } }
-        : { externalStyles: settings.template.stylesXml }),
+      styles: { default: buildHeadingStyles(ctx.headingStyles) },
       numbering: ctx.numbering,
       sections: [buildSection(firstPage, ctx.mapping, children)],
     });
 
-    const blob = await Packer.toArrayBuffer(docxDocument);
+    const generated = await Packer.toArrayBuffer(docxDocument);
     return {
       filename: settings.filename.endsWith('.docx')
         ? settings.filename
         : `${settings.filename}.docx`,
       mimeType: DOCX_MIME_TYPE,
-      data: blob,
+      data:
+        settings.template === undefined
+          ? generated
+          : await applyTemplate(generated, settings.template),
     };
   }
 }

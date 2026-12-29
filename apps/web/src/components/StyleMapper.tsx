@@ -1,5 +1,7 @@
-import type { MappableNode, StyleMapping } from '@seamdoc/templates';
+import { CONTENT_PLACEHOLDER } from '@seamdoc/templates';
+import type { MappableNode, StyleMapping, TemplateProfile } from '@seamdoc/templates';
 import { useTranslation } from 'react-i18next';
+import { canPersistTemplate } from '../lib/templateStorage';
 import { useAppStore } from '../store';
 
 function getMappableLabel(node: MappableNode, t: (key: string) => string): string {
@@ -26,6 +28,20 @@ function getMappableLabel(node: MappableNode, t: (key: string) => string): strin
       return t('table');
     default:
       return '';
+  }
+}
+
+function getPlacementKey(template: TemplateProfile): string {
+  if (template.docx === undefined) {
+    return 'templateStylesOnly';
+  }
+  switch (template.contentPlacement) {
+    case 'placeholder':
+      return 'templatePlacementPlaceholder';
+    case 'cover':
+      return 'templatePlacementCover';
+    default:
+      return 'templatePlacementBody';
   }
 }
 
@@ -92,6 +108,13 @@ export function StyleMapper() {
         </h4>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           {t('styleMapperDescription')}
+        </p>
+        <p
+          className="mt-1 text-xs text-neutral-500 dark:text-neutral-400"
+          data-testid="template-placement"
+        >
+          {t(getPlacementKey(template), { content: CONTENT_PLACEHOLDER })}
+          {canPersistTemplate(template) ? '' : ` ${t('templateNotSaved')}`}
         </p>
       </div>
 
