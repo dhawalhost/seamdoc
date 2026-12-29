@@ -26,7 +26,7 @@ you download an export.
 | **Wand** | Theme creator | Opens the visual theme creator (colors, fonts, logo/header chrome, live preview). Use **Save**, **Apply**, or **Download JSON**. |
 | **Palette** | Import theme | Uploads a theme JSON file. Invalid files show an error next to the toolbar. |
 | **Share** | Export theme | Downloads the **currently selected** theme as JSON (built-in or imported). Use this as a starting point for custom themes. |
-| **Layout template** | Import template | Uploads a Word `.docx` template. Styles are extracted for DOCX export. |
+| **Layout template** | Import template | Uploads a Word `.docx` or `.dotx` template. DOCX exports are built on that file. |
 | **×** on template chip | Remove template | Clears the active template and restores page settings the template had overridden. |
 | **Gear** | Document settings | Opens the document settings panel (metadata, page layout, template mapping). |
 | **Sliders** | App preferences | Opens app-level preferences (dark mode, default theme, default export format). |
@@ -184,7 +184,7 @@ If import fails, the toolbar shows the first validation error (for example
 
 ## Creating a Word template to upload
 
-Templates are **`.docx` files** created in Microsoft Word (or compatible
+Templates are **`.docx` or `.dotx` files** created in Microsoft Word (or compatible
 editors). Seamdoc reads styles and page setup from the file; it never modifies
 the original.
 
@@ -196,9 +196,20 @@ On import, Seamdoc:
 2. **Auto-maps** common Word style names to document nodes (see table below).
 3. Copies page size, orientation, and margins from the document’s section
    properties into document settings.
-4. On **DOCX export**, embeds the template’s `styles.xml` and applies your
-   style mapping so headings and paragraphs use Word styles instead of direct
-   formatting.
+4. On **DOCX export**, puts your content into a copy of the template, so its
+   headers, footers, logos, fonts, and cover page carry over. Headings and
+   paragraphs use the mapped Word styles instead of direct formatting.
+
+### Where your content goes
+
+| Template contains | Result |
+| :--- | :--- |
+| A paragraph with only `{{content}}` | Your document replaces that paragraph. Everything before and after it stays. |
+| A cover page from Word’s **Insert → Cover Page** | The cover stays and your document starts on the next page. Other text is replaced. |
+| Neither | All text in the template’s body is replaced. |
+
+A cover page you laid out by hand looks like ordinary text to Word, so add
+`{{content}}` after it to keep it.
 
 PDF export uses the **theme** for appearance; templates primarily affect DOCX.
 
@@ -219,7 +230,7 @@ PDF export uses the **theme** for appearance; templates primarily affect DOCX.
    imported into document settings).
 4. Optionally set document properties (title, author, description) in Word—used
    as the template display name when title is present.
-5. Save as **`.docx`** (not `.doc` or PDF).
+5. Save as **`.docx`** or **`.dotx`** (not `.doc`, PDF, or “Strict Open XML”).
 
 ### Import and fine-tune
 
@@ -237,7 +248,10 @@ PDF export uses the **theme** for appearance; templates primarily affect DOCX.
 | Styles | At least one style must be defined. |
 | Read-only | Import only reads the file; your master template on disk is unchanged. |
 | Images in Markdown | Remote images appear as placeholders in preview and export (privacy). Only `data:image/…` URLs render as pixels. |
-| Headers/footers in template | Template header/footer **references** are detected; body header/footer text still comes from document settings unless extended in a future release. |
+| Headers/footers in template | The template’s own header and footer are used. The header, footer, page number, logo, and watermark from Seamdoc’s settings are added only where the template has no regular header or footer. |
+| Document properties | The exported title and author come from your document, not the template. |
+| Macros and comments | Never copied into exports, along with replaced sample text and images. |
+| Large templates | Files over roughly 1.8 MB work until you reload the page, then need importing again. |
 
 ### Reference
 

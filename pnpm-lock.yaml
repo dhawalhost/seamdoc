@@ -312,6 +312,9 @@ importers:
       '@seamdoc/shared':
         specifier: workspace:*
         version: link:../../shared
+      '@seamdoc/templates':
+        specifier: workspace:*
+        version: link:../../templates
       '@seamdoc/types':
         specifier: workspace:*
         version: link:../../types

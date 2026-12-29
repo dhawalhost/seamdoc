@@ -17,6 +17,12 @@ export interface WordStyle {
 /** Semantic slots that can be mapped to Word styles. */
 export type MappableNode = TemplateMappableNode;
 
+/**
+ * Where exported content lands in the template: at its `{{content}}`
+ * paragraph, after its Word cover page, or in place of its whole body.
+ */
+export type ContentPlacement = 'placeholder' | 'cover' | 'body';
+
 export type StyleMapping = Partial<Readonly<Record<MappableNode, string>>>;
 
 export interface TemplateMetadata {
@@ -38,8 +44,10 @@ export interface TemplateProfile extends ExportTemplate {
   readonly mapping: StyleMapping;
   /** Page setup preserved from the template (size, orientation, margins). */
   readonly pageSettings: Partial<DocumentSettings>;
-  /** Raw styles.xml, embedded into exports so template styles apply. */
   readonly stylesXml: string;
+  /** Absent on profiles saved before templates carried the whole file. */
+  readonly docx?: string;
+  readonly contentPlacement?: ContentPlacement;
   /** Whether the template defines headers/footers (informational). */
   readonly hasHeader: boolean;
   readonly hasFooter: boolean;

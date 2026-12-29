@@ -12,6 +12,7 @@ import { DEFAULT_DOCUMENT_METADATA, DEFAULT_DOCUMENT_SETTINGS } from '@seamdoc/s
 import { createThemeDraft, getBuiltinTheme, withThemeDefaults, type Theme } from '@seamdoc/themes';
 import { renderMarkdown, analyzeDocumentStructure, type CriticFinding } from '@seamdoc/core';
 import type { StyleMapping, TemplateProfile } from '@seamdoc/templates';
+import { canPersistTemplate } from './lib/templateStorage';
 
 import type { PreviewZoom } from './lib/previewZoom';
 import {
@@ -152,6 +153,24 @@ export function resolveThemeObject(themeId: string, customThemes: readonly Theme
 
 export function isBuiltinThemeId(themeId: string): boolean {
   return getBuiltinTheme(themeId) !== undefined;
+}
+
+type TemplateState = Pick<AppState, 'template' | 'settingsBeforeTemplate' | 'settings'>;
+
+/**
+ * Templates too large for local storage last until the page reloads. Saving
+ * one would exceed the quota and fail every later save, documents included.
+ */
+function persistedTemplateState(state: TemplateState): TemplateState {
+  const { template, settingsBeforeTemplate, settings } = state;
+  if (template === null || canPersistTemplate(template)) {
+    return { template, settingsBeforeTemplate, settings };
+  }
+  return {
+    template: null,
+    settingsBeforeTemplate: null,
+    settings: { ...settings, ...settingsBeforeTemplate },
+  };
 }
 
 export const useAppStore = create<AppState>()(
@@ -448,11 +467,9 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         markdown: state.markdown,
         themeId: state.themeId,
-        settings: state.settings,
         metadata: state.metadata,
         customThemes: state.customThemes,
-        template: state.template,
-        settingsBeforeTemplate: state.settingsBeforeTemplate,
+        ...persistedTemplateState(state),
         darkMode: state.darkMode,
         highContrast: state.highContrast,
         previewZoom: state.previewZoom,

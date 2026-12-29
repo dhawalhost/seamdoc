@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. How the DOCX exporter applies the template is superseded by
+[ADR 0012](0012-template-file-as-export-base.md).
 
 ## Context
 

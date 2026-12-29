@@ -3,6 +3,13 @@
 One lesson per entry, newest first. Records corrections and confirmed approaches
 that git history alone doesn't explain.
 
+## Templates: merge into the file, don't copy pieces out of it
+
+Copying `styles.xml` through the `docx` library duplicated its built-in styles
+and lost everything else. Exports now start from the template package (ADR 0012).
+When removing body content, also remove what only it referenced, or the
+template's sample text and images stay hidden inside the exported file.
+
 ## DOCX: never turn estimated pages into Word sections
 
 The exporter used to write one section per render-tree page. Those pages are

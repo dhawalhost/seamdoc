@@ -23,7 +23,7 @@ program
     '-t, --theme <id_or_path>',
     'Theme ID (built-in) or path to custom JSON theme file (default: minimal)',
   )
-  .option('-l, --template <path>', 'Path to Word template document (.docx)')
+  .option('-l, --template <path>', 'Path to Word template (.docx or .dotx)')
   .option('-w, --watch', 'Watch input file for changes and compile automatically')
   .option('--font-family <name>', 'Default body font family override')
   .option('--font-size <pt>', 'Default body font size in points', (val) => parseFloat(val))
