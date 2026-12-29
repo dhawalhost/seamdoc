@@ -106,6 +106,8 @@ export interface SdmListItem {
 export interface SdmList {
   readonly type: 'list';
   readonly ordered: boolean;
+  /** First number of an ordered list; 1 when omitted. */
+  readonly start?: number;
   readonly items: readonly SdmListItem[];
 }
 

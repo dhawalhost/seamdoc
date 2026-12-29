@@ -98,6 +98,8 @@ export interface RenderListItem {
 export interface RenderList extends BaseRenderNode {
   readonly type: 'list';
   readonly ordered: boolean;
+  /** First number of an ordered list; 1 when omitted. */
+  readonly start?: number;
   readonly indent: number;
   readonly items: readonly RenderListItem[];
   readonly spacing: Spacing;
@@ -185,6 +187,11 @@ export interface RenderPage {
   readonly footer: RenderHeaderFooter | null;
   readonly watermark?: string | null;
   readonly logo?: string | null;
+  /**
+   * True when the author asked for this page to start here. Absent for breaks
+   * the layout engine estimated, which reflowable formats must not hard-code.
+   */
+  readonly explicitBreak?: boolean;
   readonly children: readonly RenderBlock[];
 }
 

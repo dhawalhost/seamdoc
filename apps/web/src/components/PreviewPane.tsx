@@ -66,10 +66,18 @@ function Runs({ runs }: { runs: readonly TextRun[] }) {
   );
 }
 
-function ListItems({ items, ordered }: { items: readonly RenderListItem[]; ordered: boolean }) {
-  const Tag = ordered ? 'ol' : 'ul';
-  return (
-    <Tag style={{ margin: 0, paddingLeft: '1.5em' }}>
+function ListItems({
+  items,
+  ordered,
+  start,
+}: {
+  items: readonly RenderListItem[];
+  ordered: boolean;
+  start: number | undefined;
+}) {
+  const style = { margin: 0, paddingLeft: '1.5em' };
+  const children = (
+    <>
       {items.map((item) => (
         <li key={item.id}>
           {item.children.map((child) => (
@@ -77,7 +85,14 @@ function ListItems({ items, ordered }: { items: readonly RenderListItem[]; order
           ))}
         </li>
       ))}
-    </Tag>
+    </>
+  );
+  return ordered ? (
+    <ol start={start} style={style}>
+      {children}
+    </ol>
+  ) : (
+    <ul style={style}>{children}</ul>
   );
 }
 
@@ -183,7 +198,7 @@ function Block({ block }: { block: RenderBlock }): ReactNode {
     case 'list':
       return (
         <div style={spacing} data-preview="list">
-          <ListItems items={block.items} ordered={block.ordered} />
+          <ListItems items={block.items} ordered={block.ordered} start={block.start} />
         </div>
       );
     case 'table':
