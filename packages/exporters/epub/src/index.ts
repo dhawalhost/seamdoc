@@ -62,7 +62,8 @@ function serializeBlock(block: RenderBlock): string {
           return `<li>${itemChildren}</li>`;
         })
         .join('');
-      return `<${Tag} style="${spacing} padding-left: ${block.indent}pt; margin-left: 0;">${itemsHtml}</${Tag}>`;
+      const start = block.start === undefined ? '' : ` start="${block.start}"`;
+      return `<${Tag}${start} style="${spacing} padding-left: ${block.indent}pt; margin-left: 0;">${itemsHtml}</${Tag}>`;
     }
     case 'table': {
       const rowsHtml = block.rows

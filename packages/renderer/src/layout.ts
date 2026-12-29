@@ -387,16 +387,23 @@ function paginate(blocks: readonly RenderBlock[], ctx: PaginationContext): reado
   const pages: RenderPage[] = [];
   let current: RenderBlock[] = [];
   let cursorY = ctx.settings.margins.top;
+  let explicitBreak = false;
 
   const flush = (): void => {
-    pages.push(buildPage(current, ctx));
+    const page = buildPage(current, ctx);
+    pages.push(explicitBreak ? { ...page, explicitBreak } : page);
     current = [];
+    explicitBreak = false;
     cursorY = ctx.settings.margins.top;
   };
 
   for (const block of blocks) {
     if (block.type === 'pageBreak') {
-      flush();
+      // Leading and repeated breaks collapse; empty pages fail validation.
+      if (current.length > 0) {
+        flush();
+        explicitBreak = true;
+      }
       continue;
     }
     const blockHeight = block.bounds.height + spacingOf(block);
@@ -704,9 +711,10 @@ function buildList(
   depth: number,
 ): RenderBlock {
   const innerWidth = width - theme.list.indent;
+  const start = block.start ?? 1;
   const items: RenderListItem[] = block.items.map((item, index) => ({
     id: ids.next('list-item'),
-    marker: block.ordered ? `${index + 1}.` : '•',
+    marker: block.ordered ? `${start + index}.` : '•',
     depth,
     children: item.children.flatMap((child) =>
       buildBlock(child, theme, innerWidth, ids, depth + 1),
@@ -720,6 +728,7 @@ function buildList(
     type: 'list',
     id: ids.next('list'),
     ordered: block.ordered,
+    ...(block.start === undefined ? {} : { start: block.start }),
     indent: theme.list.indent,
     items,
     spacing: theme.list.spacing,

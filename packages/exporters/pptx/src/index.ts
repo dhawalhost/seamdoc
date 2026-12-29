@@ -113,7 +113,7 @@ function serializeBlock(slide: pptxgen.Slide, pptx: pptxgen, block: RenderBlock)
           return [];
         });
 
-        const prefix = block.ordered ? `${idx + 1}. ` : '• ';
+        const prefix = block.ordered ? `${(block.start ?? 1) + idx}. ` : '• ';
         if (itemRuns.length > 0) {
           itemRuns[0]!.text = prefix + itemRuns[0]!.text;
         }

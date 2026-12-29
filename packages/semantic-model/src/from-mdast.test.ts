@@ -71,6 +71,46 @@ describe('fromMdast', () => {
     expect(doc.children[1]?.type).toBe('thematicBreak');
   });
 
+  it('keeps the start number of an ordered list only when it is not 1', () => {
+    expect((toSdm('3. three\n4. four').children[0] as SdmList).start).toBe(3);
+    expect((toSdm('0. zero').children[0] as SdmList).start).toBe(0);
+    expect(toSdm('1. one').children[0]).not.toHaveProperty('start');
+    expect(toSdm('- a').children[0]).not.toHaveProperty('start');
+  });
+
+  it.each([
+    ['full', '[the docs][Guide]', 'the docs'],
+    ['collapsed', '[Guide][]', 'Guide'],
+    ['shortcut', '[Guide]', 'Guide'],
+  ])('resolves %s reference links without losing their text', (_kind, source, text) => {
+    const doc = toSdm(`See ${source}.\n\n[guide]: https://example.com "Title"`);
+    expect((doc.children[0] as SdmParagraph).children).toEqual([
+      { type: 'text', value: 'See ' },
+      {
+        type: 'link',
+        url: 'https://example.com',
+        title: 'Title',
+        children: [{ type: 'text', value: text }],
+      },
+      { type: 'text', value: '.' },
+    ]);
+    expect(doc.children).toHaveLength(1);
+  });
+
+  it('resolves references inside nested blocks, and lets the first definition win', () => {
+    const doc = toSdm('> - **[a][x]**\n\n[x]: https://one.test\n[x]: https://two.test');
+    const json = JSON.stringify(doc);
+    expect(json).toContain('https://one.test');
+    expect(json).not.toContain('https://two.test');
+  });
+
+  it('resolves reference images', () => {
+    const doc = toSdm('![alt text][pic]\n\n[pic]: image.png');
+    expect((doc.children[0] as SdmParagraph).children).toEqual([
+      { type: 'image', src: 'image.png', alt: 'alt text', title: null },
+    ]);
+  });
+
   it('is JSON-serializable and deterministic', () => {
     const markdown = '# T\n\ntext with **bold**\n';
     const a = toSdm(markdown);

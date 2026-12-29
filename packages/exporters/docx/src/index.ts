@@ -15,7 +15,7 @@ import {
   TextRun as DocxTextRun,
   AlignmentType,
 } from 'docx';
-import type { ISectionOptions } from 'docx';
+import type { FileChild, ISectionOptions } from 'docx';
 import { RENDER_TREE_VERSION } from '@seamdoc/shared';
 import { pointsToHalfPoints, pointsToTwips } from '@seamdoc/utils';
 import type { RenderDocument, RenderHeaderFooter, RenderPage } from '@seamdoc/renderer';
@@ -26,6 +26,8 @@ import type {
   ExportSettings,
   ExportTemplate,
 } from '@seamdoc/types';
+import { SerializerContext } from './context.js';
+import { buildHeadingStyles, collectHeadingStyles } from './heading-styles.js';
 import { serializeBlock } from './serializers.js';
 
 const DOCX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -143,7 +145,26 @@ function buildHeaderFooter(
   return position === 'header' ? new Header({ children }) : new Footer({ children });
 }
 
-function buildSection(page: RenderPage, mapping: ExportTemplate['mapping']): ISectionOptions {
+/**
+ * Serializes every page into one continuous flow. Page boundaries in the
+ * render tree are estimates, and Word paginates with real font metrics, so
+ * only breaks the author asked for are written to the document.
+ */
+function serializePages(document: RenderDocument, ctx: SerializerContext): FileChild[] {
+  return document.pages.flatMap((page) => {
+    if (page.explicitBreak === true) {
+      ctx.requestPageBreak();
+    }
+    return page.children.flatMap((block) => serializeBlock(block, ctx));
+  });
+}
+
+/** Page geometry, header, and footer are document-wide settings. */
+function buildSection(
+  page: RenderPage,
+  mapping: ExportTemplate['mapping'],
+  children: FileChild[],
+): ISectionOptions {
   const landscape = page.width > page.height;
   const header = buildHeaderFooter(page.header, 'header', mapping, page.logo, page.watermark);
   const footer = buildHeaderFooter(page.footer, 'footer', mapping, undefined, page.watermark);
@@ -165,7 +186,7 @@ function buildSection(page: RenderPage, mapping: ExportTemplate['mapping']): ISe
     },
     ...(header instanceof Header ? { headers: { default: header } } : {}),
     ...(footer instanceof Footer ? { footers: { default: footer } } : {}),
-    children: page.children.flatMap((block) => serializeBlock(block, mapping)),
+    children,
   };
 }
 
@@ -184,11 +205,13 @@ export class DocxExporter implements Exporter<RenderDocument> {
         `Unsupported render tree version ${document.version}; expected ${RENDER_TREE_VERSION}.`,
       );
     }
-    if (document.pages.length === 0) {
+    const [firstPage] = document.pages;
+    if (firstPage === undefined) {
       throw new Error('Render tree contains no pages.');
     }
 
-    const mapping = settings.template?.mapping ?? {};
+    const ctx = new SerializerContext(settings.template, collectHeadingStyles(document));
+    const children = serializePages(document, ctx);
     const docxDocument = new Document({
       title: settings.metadata.title,
       creator: settings.metadata.author,
@@ -196,8 +219,11 @@ export class DocxExporter implements Exporter<RenderDocument> {
       keywords: settings.metadata.keywords.join(', '),
       // Embedding the template's styles.xml makes mapped style ids resolve
       // to the template's formatting (docs/02-architecture/template-engine.md).
-      ...(settings.template === undefined ? {} : { externalStyles: settings.template.stylesXml }),
-      sections: document.pages.map((page) => buildSection(page, mapping)),
+      ...(settings.template === undefined
+        ? { styles: { default: buildHeadingStyles(ctx.headingStyles) } }
+        : { externalStyles: settings.template.stylesXml }),
+      numbering: ctx.numbering,
+      sections: [buildSection(firstPage, ctx.mapping, children)],
     });
 
     const blob = await Packer.toArrayBuffer(docxDocument);

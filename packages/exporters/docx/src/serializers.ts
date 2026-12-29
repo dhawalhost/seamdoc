@@ -5,10 +5,9 @@
  */
 
 import {
-  AlignmentType,
   BorderStyle,
   ExternalHyperlink,
-  Paragraph,
+  HeadingLevel,
   ShadingType,
   Table,
   TableCell,
@@ -16,10 +15,9 @@ import {
   TextRun as DocxTextRun,
   WidthType,
 } from 'docx';
+import type { IParagraphOptions, IRunOptions, Paragraph } from 'docx';
 import { pointsToHalfPoints, pointsToTwips } from '@seamdoc/utils';
-import type { ExportTemplate } from '@seamdoc/types';
 import type {
-  RenderAlignment,
   RenderBlock,
   RenderCodeBlock,
   RenderHeading,
@@ -29,25 +27,23 @@ import type {
   RenderQuote,
   RenderRule,
   RenderTable,
+  RunStyle,
   TextRun,
 } from '@seamdoc/renderer';
+import type { SerializerContext } from './context.js';
+import { ALIGNMENT, toColor } from './format.js';
+import { headingBaseStyle } from './heading-styles.js';
 
 type DocxBlock = Paragraph | Table;
 
-type StyleMapping = ExportTemplate['mapping'];
-
-const NO_MAPPING: StyleMapping = {};
-
-const ALIGNMENT: Record<RenderAlignment, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
-  left: AlignmentType.LEFT,
-  center: AlignmentType.CENTER,
-  right: AlignmentType.RIGHT,
-  justify: AlignmentType.JUSTIFIED,
-};
-
-function toColor(hex: string): string {
-  return hex.replace('#', '').toUpperCase();
-}
+const HEADING_LEVEL = {
+  1: HeadingLevel.HEADING_1,
+  2: HeadingLevel.HEADING_2,
+  3: HeadingLevel.HEADING_3,
+  4: HeadingLevel.HEADING_4,
+  5: HeadingLevel.HEADING_5,
+  6: HeadingLevel.HEADING_6,
+} as const;
 
 function serializeRun(run: TextRun, templateStyled = false): DocxTextRun {
   // When a template style drives the paragraph, direct font/size/color
@@ -83,17 +79,46 @@ function serializeRuns(
   });
 }
 
-export function serializeHeading(
-  node: RenderHeading,
-  mapping: StyleMapping = NO_MAPPING,
-): DocxBlock[] {
-  const templateStyle = mapping[`h${node.level}`];
+/** Emits only what differs from the heading's Word style, so restyling works. */
+function serializeHeadingRun(run: TextRun, base: RunStyle): DocxTextRun | ExternalHyperlink {
+  const { style } = run;
+  const bold = style.fontWeight >= 600;
+  const options: IRunOptions = {
+    text: run.text,
+    ...(style.fontFamily === base.fontFamily ? {} : { font: style.fontFamily }),
+    ...(style.fontSize === base.fontSize ? {} : { size: pointsToHalfPoints(style.fontSize) }),
+    ...(bold === base.fontWeight >= 600 ? {} : { bold }),
+    ...(style.italic === base.italic ? {} : { italics: style.italic }),
+    ...(style.color === base.color ? {} : { color: toColor(style.color) }),
+    ...(style.underline ? { underline: {} } : {}),
+  };
+  const text = new DocxTextRun(options);
+  return style.link === '' ? text : new ExternalHyperlink({ children: [text], link: style.link });
+}
+
+export function serializeHeading(node: RenderHeading, ctx: SerializerContext): DocxBlock[] {
+  const templateStyle = ctx.mapping[`h${node.level}`];
   if (templateStyle !== undefined) {
-    return [new Paragraph({ style: templateStyle, children: serializeRuns(node.runs, true) })];
+    return [ctx.paragraph({ style: templateStyle, children: serializeRuns(node.runs, true) })];
   }
+
+  const definition = ctx.headingStyles.get(node.level);
+  const base = definition === undefined ? undefined : headingBaseStyle(definition);
+  if (base !== undefined) {
+    return [
+      ctx.paragraph({
+        heading: HEADING_LEVEL[node.level],
+        children: node.runs.map((run) => serializeHeadingRun(run, base)),
+      }),
+    ];
+  }
+
+  // The template has no style mapped for this level: keep the theme's look and
+  // set the outline level so Word still recognizes the paragraph as a heading.
   return [
-    new Paragraph({
+    ctx.paragraph({
       children: serializeRuns(node.runs),
+      outlineLevel: node.level - 1,
       alignment: ALIGNMENT[node.alignment],
       spacing: {
         before: pointsToTwips(node.spacing.before),
@@ -105,15 +130,24 @@ export function serializeHeading(
 
 export function serializeParagraph(
   node: RenderParagraph,
-  mapping: StyleMapping = NO_MAPPING,
+  ctx: SerializerContext,
+  indentLeft = 0,
 ): DocxBlock[] {
-  if (mapping.paragraph !== undefined) {
-    return [new Paragraph({ style: mapping.paragraph, children: serializeRuns(node.runs, true) })];
+  const indent = indentLeft === 0 ? {} : { indent: { left: indentLeft } };
+  if (ctx.mapping.paragraph !== undefined) {
+    return [
+      ctx.paragraph({
+        style: ctx.mapping.paragraph,
+        children: serializeRuns(node.runs, true),
+        ...indent,
+      }),
+    ];
   }
   return [
-    new Paragraph({
+    ctx.paragraph({
       children: serializeRuns(node.runs),
       alignment: ALIGNMENT[node.alignment],
+      ...indent,
       spacing: {
         before: pointsToTwips(node.spacing.before),
         after: pointsToTwips(node.spacing.after),
@@ -123,44 +157,39 @@ export function serializeParagraph(
   ];
 }
 
-export function serializeCodeBlock(
-  node: RenderCodeBlock,
-  mapping: StyleMapping = NO_MAPPING,
-): DocxBlock[] {
-  if (mapping.code !== undefined) {
-    const codeStyle = mapping.code;
-    return node.lines.map(
-      (runs) =>
-        new Paragraph({
-          style: codeStyle,
-          children: [new DocxTextRun({ text: runs.map((run) => run.text).join('') })],
-        }),
+export function serializeCodeBlock(node: RenderCodeBlock, ctx: SerializerContext): DocxBlock[] {
+  if (ctx.mapping.code !== undefined) {
+    const codeStyle = ctx.mapping.code;
+    return node.lines.map((runs) =>
+      ctx.paragraph({
+        style: codeStyle,
+        children: [new DocxTextRun({ text: runs.map((run) => run.text).join('') })],
+      }),
     );
   }
-  return node.lines.map(
-    (runs, index) =>
-      new Paragraph({
-        children: runs.map(
-          (run) =>
-            new DocxTextRun({
-              text: run.text,
-              font: run.style.fontFamily,
-              size: pointsToHalfPoints(run.style.fontSize),
-              color: toColor(run.style.color),
-              italics: run.style.italic,
-              bold: run.style.fontWeight >= 700,
-            }),
-        ),
-        shading: { type: ShadingType.SOLID, color: toColor(node.background) },
-        spacing: {
-          before: index === 0 ? pointsToTwips(node.spacing.before) : 0,
-          after: index === node.lines.length - 1 ? pointsToTwips(node.spacing.after) : 0,
-        },
-      }),
+  return node.lines.map((runs, index) =>
+    ctx.paragraph({
+      children: runs.map(
+        (run) =>
+          new DocxTextRun({
+            text: run.text,
+            font: run.style.fontFamily,
+            size: pointsToHalfPoints(run.style.fontSize),
+            color: toColor(run.style.color),
+            italics: run.style.italic,
+            bold: run.style.fontWeight >= 700,
+          }),
+      ),
+      shading: { type: ShadingType.SOLID, color: toColor(node.background) },
+      spacing: {
+        before: index === 0 ? pointsToTwips(node.spacing.before) : 0,
+        after: index === node.lines.length - 1 ? pointsToTwips(node.spacing.after) : 0,
+      },
+    }),
   );
 }
 
-export function serializeQuote(node: RenderQuote, mapping: StyleMapping = NO_MAPPING): DocxBlock[] {
+export function serializeQuote(node: RenderQuote, ctx: SerializerContext): DocxBlock[] {
   const indent = pointsToTwips(node.indent);
   const border = {
     left: {
@@ -171,11 +200,13 @@ export function serializeQuote(node: RenderQuote, mapping: StyleMapping = NO_MAP
   };
   return node.children.flatMap((child) => {
     if (child.type === 'paragraph') {
-      if (mapping.quote !== undefined) {
-        return [new Paragraph({ style: mapping.quote, children: serializeRuns(child.runs, true) })];
+      if (ctx.mapping.quote !== undefined) {
+        return [
+          ctx.paragraph({ style: ctx.mapping.quote, children: serializeRuns(child.runs, true) }),
+        ];
       }
       return [
-        new Paragraph({
+        ctx.paragraph({
           children: serializeRuns(child.runs),
           alignment: ALIGNMENT[child.alignment],
           indent: { left: indent },
@@ -187,56 +218,48 @@ export function serializeQuote(node: RenderQuote, mapping: StyleMapping = NO_MAP
         }),
       ];
     }
-    return serializeBlock(child, mapping);
+    return serializeBlock(child, ctx);
   });
 }
 
-export function serializeList(
-  node: RenderList,
-  mapping: StyleMapping = NO_MAPPING,
-  depth = 0,
-): DocxBlock[] {
-  const blocks: DocxBlock[] = [];
-  const templateStyled = mapping.paragraph !== undefined;
-  for (const item of node.items) {
-    let firstParagraphDone = false;
-    for (const child of item.children) {
-      if (child.type === 'paragraph' && !firstParagraphDone) {
-        firstParagraphDone = true;
-        const markerStyle = child.runs[0]?.style;
-        const marker = new DocxTextRun({
-          text: `${item.marker} `,
-          // Marker typography follows the first run; the docx default
-          // applies when the item has no runs or a template style governs.
-          ...(markerStyle === undefined || templateStyled
-            ? {}
-            : {
-                font: markerStyle.fontFamily,
-                size: pointsToHalfPoints(markerStyle.fontSize),
-              }),
-        });
-        blocks.push(
-          new Paragraph({
-            ...(templateStyled ? { style: mapping.paragraph } : {}),
-            children: [marker, ...serializeRuns(child.runs, templateStyled)],
-            indent: { left: pointsToTwips(node.indent * (depth + 1)) },
-            spacing: {
-              before: pointsToTwips(node.spacing.before),
-              after: pointsToTwips(node.spacing.after),
-            },
-          }),
-        );
-      } else if (child.type === 'list') {
-        blocks.push(...serializeList(child, mapping, depth + 1));
+export function serializeList(node: RenderList, ctx: SerializerContext, depth = 0): DocxBlock[] {
+  const numbering = ctx.registerList(node, depth);
+  const templateStyled = ctx.mapping.paragraph !== undefined;
+  const base: IParagraphOptions = {
+    ...(ctx.mapping.paragraph === undefined ? {} : { style: ctx.mapping.paragraph }),
+    spacing: {
+      before: pointsToTwips(node.spacing.before),
+      after: pointsToTwips(node.spacing.after),
+    },
+  };
+  const textIndent = pointsToTwips(node.indent) * (numbering.level + 1);
+
+  return node.items.flatMap((item) => {
+    const [first, ...rest] = item.children;
+    // Word attaches the marker to a paragraph, so an item that is empty or
+    // starts with another block type gets an empty one to hold it.
+    const startsWithText = first !== undefined && first.type === 'paragraph';
+    const blocks: DocxBlock[] = [
+      ctx.paragraph({
+        ...base,
+        numbering,
+        children: startsWithText ? serializeRuns(first.runs, templateStyled) : [],
+      }),
+    ];
+    for (const child of startsWithText ? rest : item.children) {
+      if (child.type === 'list') {
+        blocks.push(...serializeList(child, ctx, depth + 1));
+      } else if (child.type === 'paragraph') {
+        blocks.push(...serializeParagraph(child, ctx, textIndent));
       } else {
-        blocks.push(...serializeBlock(child, mapping));
+        blocks.push(...serializeBlock(child, ctx));
       }
     }
-  }
-  return blocks;
+    return blocks;
+  });
 }
 
-export function serializeTable(node: RenderTable, mapping: StyleMapping = NO_MAPPING): DocxBlock[] {
+export function serializeTable(node: RenderTable, ctx: SerializerContext): DocxBlock[] {
   const borders = {
     style: BorderStyle.SINGLE,
     size: Math.max(1, Math.round(node.borderWidth * 8)),
@@ -244,7 +267,7 @@ export function serializeTable(node: RenderTable, mapping: StyleMapping = NO_MAP
   };
   return [
     new Table({
-      ...(mapping.table === undefined ? {} : { style: mapping.table }),
+      ...(ctx.mapping.table === undefined ? {} : { style: ctx.mapping.table }),
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: node.rows.map(
         (row) =>
@@ -253,7 +276,7 @@ export function serializeTable(node: RenderTable, mapping: StyleMapping = NO_MAP
             children: row.cells.map((cell) => {
               const base = {
                 children: [
-                  new Paragraph({
+                  ctx.paragraph({
                     children: serializeRuns(cell.runs),
                     alignment: ALIGNMENT[cell.alignment],
                   }),
@@ -280,11 +303,11 @@ export function serializeTable(node: RenderTable, mapping: StyleMapping = NO_MAP
   ];
 }
 
-export function serializeImage(node: RenderImage): DocxBlock[] {
+export function serializeImage(node: RenderImage, ctx: SerializerContext): DocxBlock[] {
   // Data-URL and binary asset embedding arrives with the asset manager;
   // until then images render as an aligned alt-text placeholder paragraph.
   return [
-    new Paragraph({
+    ctx.paragraph({
       children: [
         new DocxTextRun({ text: node.alt === '' ? '[image]' : `[${node.alt}]`, italics: true }),
       ],
@@ -297,9 +320,9 @@ export function serializeImage(node: RenderImage): DocxBlock[] {
   ];
 }
 
-export function serializeRule(node: RenderRule): DocxBlock[] {
+export function serializeRule(node: RenderRule, ctx: SerializerContext): DocxBlock[] {
   return [
-    new Paragraph({
+    ctx.paragraph({
       children: [],
       border: {
         bottom: {
@@ -316,30 +339,27 @@ export function serializeRule(node: RenderRule): DocxBlock[] {
   ];
 }
 
-export function serializeBlock(
-  block: RenderBlock,
-  mapping: StyleMapping = NO_MAPPING,
-): DocxBlock[] {
+export function serializeBlock(block: RenderBlock, ctx: SerializerContext): DocxBlock[] {
   switch (block.type) {
     case 'heading':
-      return serializeHeading(block, mapping);
+      return serializeHeading(block, ctx);
     case 'paragraph':
-      return serializeParagraph(block, mapping);
+      return serializeParagraph(block, ctx);
     case 'codeBlock':
-      return serializeCodeBlock(block, mapping);
+      return serializeCodeBlock(block, ctx);
     case 'quote':
-      return serializeQuote(block, mapping);
+      return serializeQuote(block, ctx);
     case 'list':
-      return serializeList(block, mapping);
+      return serializeList(block, ctx);
     case 'table':
-      return serializeTable(block, mapping);
+      return serializeTable(block, ctx);
     case 'image':
-      return serializeImage(block);
+      return serializeImage(block, ctx);
     case 'rule':
-      return serializeRule(block);
+      return serializeRule(block, ctx);
     case 'columns':
       return block.columns.flatMap((col) =>
-        col.children.flatMap((child) => serializeBlock(child, mapping)),
+        col.children.flatMap((child) => serializeBlock(child, ctx)),
       );
     case 'pageBreak':
       return [];
