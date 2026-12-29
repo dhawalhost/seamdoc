@@ -4,7 +4,7 @@ Seamdoc can be run locally or built for production deployment.
 
 ## Prerequisites
 
-- **Node.js**: `>=22.12`
+- **Node.js**: `22.14+`, `24` or `26`
 - **pnpm**: Package manager
 
 ## Setup
