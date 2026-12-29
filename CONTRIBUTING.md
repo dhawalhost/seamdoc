@@ -6,7 +6,7 @@ First off, thank you for considering contributing to Seamdoc! This document outl
 
 ### Prerequisites
 
-- **Node.js**: Version `>=22.12`
+- **Node.js**: Version `22.14+`, `24` or `26`
 - **pnpm**: Package manager (specified in packageManager package.json configuration)
 
 ### Getting Started

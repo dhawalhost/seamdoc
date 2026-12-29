@@ -31,7 +31,7 @@ tests/       Repository-wide integration and e2e tests
 
 ## Development
 
-Requirements: Node.js 22.12+, 24 or 26, pnpm 9.
+Requirements: Node.js 22.14+, 24 or 26, pnpm 9.
 
 ```bash
 pnpm install

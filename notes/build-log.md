@@ -17,7 +17,9 @@ Vercel builds with the newest Node.js that `engines.node` allows, so `>=22.12`
 moved deployments to Node 26 without a commit. `better-sqlite3` 11 has no
 prebuilt binary for it and does not compile, so `pnpm install` failed there
 while CI (Node 22.12) stayed green. Test a new major before adding it. Version 13
-bundles binaries that work across Node versions, which made Node 26 possible.
+bundles binaries that work across Node versions, which made Node 26 possible. It needs Node-API 10, though, and crashes
+without an error message on Node 22.12 and 22.13, so the minimum is 22.14. CI runs
+that exact version on purpose.
 
 ## Templates: merge into the file, don't copy pieces out of it
 
